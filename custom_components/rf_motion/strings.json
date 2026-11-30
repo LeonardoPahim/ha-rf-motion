@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "RF Motion (Zigbee bulbs)",
-        "description": "Detects motion from signal-strength changes of ZHA bulbs. Pick at least 3 mains-powered bulbs in the same room.",
+        "description": "Turn your existing ZHA Zigbee bulbs into a motion sensor by watching for changes in their radio signal strength as people move through the room. Pick at least 3 mains-powered bulbs in the same room for best coverage.",
         "data": {
           "name": "Name",
           "lights": "ZHA lights",
@@ -34,6 +34,7 @@
           "poll_seconds": "Poll interval per bulb"
         }
       }
-    }
+    },
+    "error": { "no_lights": "Select at least one light." }
   }
 }

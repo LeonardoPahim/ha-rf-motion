@@ -18,7 +18,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 class RFMotionBinarySensor(BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.MOTION
     _attr_should_poll = False
-    _attr_icon = "mdi:motion-sensor"
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._entry = entry

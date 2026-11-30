@@ -1,66 +1,71 @@
 # RF Motion (Zigbee bulbs)
 
-A Home Assistant integration that turns the Zigbee bulbs you already own into a
-motion sensor. No extra sensor, no hub, no cloud.
+**Turn your existing Zigbee smart bulbs into a motion sensor for Home Assistant — no extra hardware, no hub, and no cloud.**
 
-It works like a simple, DIY take on Philips Hue MotionAware™: when someone
-moves through a room, their body disturbs the radio signal between each bulb
-and your Zigbee coordinator. RF Motion watches that signal strength (RSSI) and
-reports motion when it changes.
+## What is this?
 
-> **Not affiliated with Philips or Signify.** This doesn't use or emulate
-> MotionAware. It's an independent, much simpler approach.
+Normally, knowing whether someone is moving in a room requires buying and mounting a dedicated motion sensor. If you already have Zigbee bulbs connected to Home Assistant, **RF Motion** lets you reuse them instead.
+
+Every Zigbee bulb communicates with your Zigbee coordinator (USB stick/dongle) using radio waves. Because the human body absorbs and reflects radio signals, walking through a room slightly disturbs the signal strength (**RSSI**) between your bulbs and the coordinator. RF Motion monitors those tiny signal changes and creates a standard Home Assistant **Motion `binary_sensor`** that turns `on` when movement is detected and `off` once the room has been still.
+
+> Similar in concept to Philips Hue MotionAware™, but built as a simple, independent, DIY integration that works with any Zigbee bulbs paired to ZHA. **Not affiliated with Philips or Signify.**
+
+## What to expect
+
+- **Good for:** Automatically turning off lights/devices when a room is empty, or tracking general room activity without buying extra sensors.
+- **Not ideal for:** Instant doorway triggers (detection takes a few seconds to confirm movement) or detecting someone sitting completely still (use an mmWave presence sensor for that).
 
 ## Requirements
 
-- Home Assistant **2026.10** or newer
-- **ZHA** (Zigbee Home Automation) with your bulbs paired to it
-- **3 or more mains-powered Zigbee bulbs** in the same room. More bulbs, spread
-  around the room, give better coverage.
+- **Home Assistant** (2024.12 or newer; tested on 2026.10+)
+- **ZHA** (Zigbee Home Automation) with your bulbs paired directly to it
+- **3 or more mains-powered Zigbee bulbs** in the same room (more bulbs spread around the room give better coverage)
 
-Zigbee2MQTT and the Philips Hue integration are **not** supported.
+> **Not supported:** Zigbee2MQTT and the Philips Hue Bridge integration.
 
 ## Installation
 
-### HACS
+### Via HACS (recommended)
 
-1. HACS → ⋮ → **Custom repositories** → add
-   `https://github.com/LeonardoPahim/ha-rf-motion`, category **Integration**.
-2. Install **RF Motion (Zigbee bulbs)**.
-3. Restart Home Assistant.
+1. Open **HACS** → **⋮** (top-right menu) → **Custom repositories**.
+2. Add `https://github.com/LeonardoPahim/ha-rf-motion` with category **Integration**.
+3. Search for **RF Motion (Zigbee bulbs)** and install it.
+4. Restart Home Assistant.
 
 ### Manual
 
-1. Copy `custom_components/rf_motion` into your HA `config/custom_components/` folder.
+1. Copy `custom_components/rf_motion` into your Home Assistant `config/custom_components/` folder.
 2. Restart Home Assistant.
 
 ## Setup
 
-**Settings → Devices & services → Add integration → RF Motion (Zigbee bulbs)**
+Go to **Settings → Devices & services → Add integration → RF Motion (Zigbee bulbs)**.
+
+You can add the integration multiple times—for example, once per room. To adjust settings later, go to **Devices & services → RF Motion → Configure**.
 
 | Option | Default | What it does |
 |---|---|---|
-| Name | RF Motion | Name of the motion sensor entity |
-| ZHA lights | – | The bulbs to listen to |
-| Active from / until | 12:00 / 21:00 | Detection only runs inside this window. The sensor is **unavailable** outside it |
-| Turn off after no motion for | 5 min | How long the sensor stays on after the last movement |
-| Disturbance threshold | 2 dB | How far a bulb's signal must move from its recent average to count |
-| Disturbances needed to trigger | 2 | Filters out one-off spikes… |
-| …within | 60 s | …by requiring this many disturbances in this time |
-| Poll interval per bulb | 2 s | How often each bulb is checked |
-
-To change settings later: **Devices & services → RF Motion → Configure**.
-You can add the integration more than once, for example one entry per room.
+| **Name** | `RF Motion` | Name of the motion sensor entity (e.g. `Living Room RF Motion`) |
+| **ZHA lights** | – | The Zigbee bulbs in the room to monitor |
+| **Active from / until** | `12:00` / `21:00` | Only runs during this time window. Overnight windows (e.g. `21:00`–`07:00`) work too. Set both times equal (e.g. `00:00` / `00:00`) to run **24/7**. Outside the window, the sensor is `unavailable` |
+| **Turn off after no motion for** | `5 min` | How long the sensor stays `on` after the last detected movement |
+| **Disturbance threshold** | `2 dB` | How much a bulb's signal must shift from its recent baseline to count as a disturbance |
+| **Disturbances needed to trigger** | `2` | How many disturbances are required before reporting motion (filters out one-off noise) |
+| **…within** | `60 s` | Time window in which those disturbances must occur |
+| **Poll interval per bulb** | `2 s` | How often each bulb is checked |
 
 ## What you get
 
-`binary_sensor.<name>`: a motion sensor (`on` / `off` / `unavailable`) with these attributes:
+A standard motion sensor entity (`binary_sensor.<name>`) with states `on`, `off`, or `unavailable`, plus these attributes:
 
-- `last_motion`: when motion was last detected
-- `last_trigger_light`: which bulb saw the last disturbance
-- `active_hours`, `lights`: your current settings
+- `last_motion` — timestamp of the last confirmed movement
+- `last_trigger_light` — which bulb saw the disturbance that triggered/refreshed motion
+- `active_hours` — your configured active window
+- `lights` — the list of monitored bulbs
 
 ### Example automation
+
+Turn off the room lights automatically after no movement is detected:
 
 ```yaml
 alias: Living room lights follow RF motion
@@ -74,44 +79,32 @@ actions:
       area_id: living_room
 ```
 
-Because the sensor goes `unavailable` (not `off`) when the active window
-ends, an automation like this won't turn your lights off at the end of the
-window while you're still in the room.
+Because the sensor switches to `unavailable` (not `off`) when the active window ends, this automation won't accidentally turn off your lights at the end of the schedule while you're still in the room.
 
 ## Tuning
 
-1. Leave the room empty for a few minutes. The sensor should stay `off`.
-   If it turns on by itself, raise **Disturbance threshold** (try 3 dB) or
-   **Disturbances needed** (try 3).
-2. Walk around normally. If the sensor doesn't turn on, lower the threshold
-   (1.5 dB) or add bulbs on the other side of the room.
-3. To see what it's doing, add this to `configuration.yaml`:
+Every room's radio environment is different, so a few minutes of tuning helps a lot:
+
+1. **Test an empty room:** Leave the room empty for a few minutes. The sensor should stay `off`. If it false-triggers, raise **Disturbance threshold** (try `3 dB`) or **Disturbances needed** (try `3`).
+2. **Test normal movement:** Walk around the room. If it doesn't trigger, lower **Disturbance threshold** (try `1.5 dB`) or include bulbs on the opposite side of the room.
+3. **Inspect live disturbances (optional):** Enable debug logging in `configuration.yaml`:
    ```yaml
    logger:
      logs:
        custom_components.rf_motion: debug
    ```
-   Each disturbance is then logged with the bulb name and how many dB it moved.
-
-## Limitations
-
-- **Movement only.** Someone sitting still won't be detected. For that, use an
-  mmWave presence sensor.
-- **Coverage follows the radio paths.** It measures bulb → coordinator links, so
-  it mainly sees motion between the bulbs and your Zigbee stick. Placing the
-  coordinator so those paths cross the room helps.
-- **Adds a little Zigbee traffic.** That's one small attribute read per bulb per poll
-  interval (4 bulbs at 2 s = 2 messages/s). That's fine for most networks. Raise
-  the interval if yours is busy.
-- Walls, metal furniture, Wi-Fi interference, pets and people in the next room
-  can all cause false triggers. Tune the threshold for your space.
+   Each detected disturbance is logged with the bulb name, RSSI, and dB deviation.
 
 ## How it works
 
-Every poll, RF Motion reads the On/Off attribute of each bulb through ZHA. That's
-harmless and doesn't change the light. Then it takes the RSSI that ZHA recorded
-for the reply. Each bulb keeps a rolling median of its last 10 readings. A reading
-that moves away from that median by at least the threshold counts as a
-*disturbance*. When enough disturbances happen within the time window, the
-sensor turns `on`. It turns `off` once no qualifying motion has been seen for the
-hold time.
+On every poll cycle, RF Motion asks each bulb for its current On/Off state via ZHA—a lightweight, read-only check that never changes the light. When the bulb replies, ZHA records the reply's signal strength (RSSI).
+
+Each bulb maintains a rolling median of its last 10 RSSI readings as a live baseline (so it adapts naturally if a door opens or furniture moves). Whenever a reading deviates from that baseline by at least the **Disturbance threshold**, it counts as a disturbance. Once enough disturbances happen within the configured window, the motion sensor turns `on`, and it turns back `off` after no qualifying motion is seen for the hold duration.
+
+## Limitations
+
+- **Movement only:** Someone sitting still on a couch won't disturb the signal enough to keep triggering motion.
+- **Coverage follows radio paths:** Detection works best where people walk *between* your bulbs and your Zigbee coordinator (or nearby routers).
+- **Wall-switched bulbs:** Bulbs powered off at a physical wall switch can't be polled; RF Motion automatically backs off from unreachable bulbs so they don't slow down the rest.
+- **Extra Zigbee traffic:** Polling sends one tiny attribute read per bulb per interval (e.g., 4 bulbs at `2 s` = 2 messages/sec). That's negligible on most networks, and you can raise the poll interval if yours is busy.
+- **Environmental noise:** Pets, people in adjacent rooms, Wi-Fi interference, or metal doors can cause false triggers—tune the threshold for your space.

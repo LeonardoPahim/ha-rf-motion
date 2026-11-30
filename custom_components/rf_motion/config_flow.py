@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import probatio as vol
+import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_NAME
@@ -59,7 +59,11 @@ class RFMotionConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class RFMotionOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        cur = {**self.config_entry.data, **self.config_entry.options}
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(_fields(cur)))
+            if len(user_input[CONF_LIGHTS]) < 1:
+                errors[CONF_LIGHTS] = "no_lights"
+            else:
+                return self.async_create_entry(data=user_input)
+        cur = user_input or {**self.config_entry.data, **self.config_entry.options}
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(_fields(cur)), errors=errors)

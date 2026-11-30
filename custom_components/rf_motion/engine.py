@@ -21,6 +21,8 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 ON_OFF_CLUSTER = 0x0006
 READ_TIMEOUT = 5
+MAX_FAILED_CYCLES = 3
+MAX_BACKOFF_SECONDS = 60.0
 
 
 class RFMotionEngine:
@@ -43,7 +45,6 @@ class RFMotionEngine:
         self.motion = False
         self.last_motion: datetime | None = None
         self.last_trigger_light: str | None = None
-        self.last_rssi: dict[str, int] = {}
         self._reset()
 
     # ---------- detection ----------
@@ -53,24 +54,42 @@ class RFMotionEngine:
         self._last_event_mono = 0.0
         self.motion = False
 
-    def _feed(self, light: str, rssi: int, now: float) -> None:
+    def _feed(self, light: str, rssi: int, now: float) -> bool:
+        """Record an RSSI sample; return True if motion was triggered or refreshed."""
         hist = self._hist[light]
+        disturbed = False
         if len(hist) >= MEDIAN_SAMPLES // 2:
             dev = abs(rssi - statistics.median(hist))
             if dev >= self.threshold:
                 _LOGGER.debug("disturbance %s rssi=%s dev=%.1f", light, rssi, dev)
                 self._events.append(now)
-                self.last_trigger_light = light
+                disturbed = True
         hist.append(rssi)
+        if not disturbed:
+            return False
         while self._events and now - self._events[0] > self.event_window:
             self._events.popleft()
         if len(self._events) >= self.events_required:
             self._last_event_mono = now
             self.last_motion = dt_util.now()
+            self.last_trigger_light = light
+            return True
+        return False
+
+    def _update_motion(self, now: float, refreshed: bool = False) -> None:
+        motion = self._last_event_mono > 0 and now - self._last_event_mono < self.hold
+        if motion != self.motion:
+            self.motion = motion
+            _LOGGER.info("motion -> %s", "on" if motion else "off")
+            self._notify()
+        elif refreshed:
+            self._notify()
 
     def _is_active(self) -> bool:
+        if self.start == self.end:
+            return True
         now = dt_util.now().time()
-        if self.start <= self.end:
+        if self.start < self.end:
             return self.start <= now < self.end
         return now >= self.start or now < self.end  # window crosses midnight
 
@@ -84,22 +103,25 @@ class RFMotionEngine:
         ent_reg, dev_reg = er.async_get(self.hass), dr.async_get(self.hass)
         out = {}
         for entity_id in self.lights:
-            ent = ent_reg.async_get(entity_id)
-            dev = dev_reg.async_get(ent.device_id) if ent and ent.device_id else None
-            ieee = next((i for d, i in (dev.identifiers if dev else ()) if d == "zha"), None)
-            zdev = gateway.get_device(EUI64.convert(ieee)) if ieee else None
-            if zdev is None:
-                _LOGGER.warning("%s is not a ZHA device; skipping", entity_id)
-                continue
-            cluster = None
-            for ep_id, types in zdev.async_get_clusters().items():
-                if ep_id != 0 and ON_OFF_CLUSTER in types.get("in", {}):
-                    cluster = types["in"][ON_OFF_CLUSTER]
-                    break
-            if cluster is None:
-                _LOGGER.warning("%s has no On/Off cluster; skipping", entity_id)
-                continue
-            out[entity_id] = (zdev, cluster)
+            try:
+                ent = ent_reg.async_get(entity_id)
+                dev = dev_reg.async_get(ent.device_id) if ent and ent.device_id else None
+                ieee = next((i for d, i in (dev.identifiers if dev else ()) if d == "zha"), None)
+                zdev = gateway.get_device(EUI64.convert(ieee)) if ieee else None
+                if zdev is None:
+                    _LOGGER.warning("%s is not a ZHA device; skipping", entity_id)
+                    continue
+                cluster = None
+                for ep_id, types in zdev.async_get_clusters().items():
+                    if ep_id != 0 and ON_OFF_CLUSTER in types.get("in", {}):
+                        cluster = types["in"][ON_OFF_CLUSTER]
+                        break
+                if cluster is None:
+                    _LOGGER.warning("%s has no On/Off cluster; skipping", entity_id)
+                    continue
+                out[entity_id] = (zdev, cluster)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Failed to resolve ZHA cluster for %s: %s", entity_id, err)
         return out
 
     # ---------- main loop ----------
@@ -108,6 +130,9 @@ class RFMotionEngine:
 
     async def run(self) -> None:
         clusters: dict[str, object] = {}
+        fail_count: dict[str, int] = {}
+        backoff_until: dict[str, float] = {}
+        failed_cycles = 0
         while True:
             try:
                 if not self._is_active():
@@ -118,36 +143,65 @@ class RFMotionEngine:
                         _LOGGER.info("outside active hours; idle")
                     await asyncio.sleep(30)
                     continue
-                if not self.available:
-                    self.available = True
-                    self._notify()
-                    _LOGGER.info("active; polling %d lights", len(self.lights))
 
                 if not clusters:
                     clusters = self._resolve_clusters()
+                    fail_count.clear()
+                    backoff_until.clear()
+                    failed_cycles = 0
                     if not clusters:
+                        if self.available:
+                            self.available = False
+                            self._reset()
+                            self._notify()
                         await asyncio.sleep(30)
                         continue
 
-                step = self.poll / len(clusters)
-                for entity_id, (zdev, cluster) in clusters.items():
+                if not self.available:
+                    self.available = True
+                    self._notify()
+                    _LOGGER.info("active; polling %d lights", len(clusters))
+
+                now = time.monotonic()
+                ready = [eid for eid in clusters if now >= backoff_until.get(eid, 0.0)]
+                if not ready:
+                    self._update_motion(now)
+                    next_ready = min(backoff_until.get(eid, now) for eid in clusters)
+                    await asyncio.sleep(min(self.poll, max(0.5, next_ready - now)))
+                    continue
+
+                step = self.poll / len(ready)
+                any_success = False
+                for entity_id in ready:
+                    zdev, cluster = clusters[entity_id]
                     t = time.monotonic()
                     try:
                         async with asyncio.timeout(READ_TIMEOUT):
                             await cluster.read_attributes(["on_off"], allow_cache=False, only_cache=False)
+                        any_success = True
+                        fail_count.pop(entity_id, None)
+                        backoff_until.pop(entity_id, None)
                         rssi = zdev.rssi
                         if rssi is not None:
-                            self.last_rssi[entity_id] = rssi
-                            self._feed(entity_id, rssi, t)
+                            refreshed = self._feed(entity_id, rssi, t)
+                            self._update_motion(t, refreshed)
                     except (TimeoutError, Exception) as err:  # noqa: BLE001
                         _LOGGER.debug("read failed for %s: %s", entity_id, err)
+                        fails = fail_count.get(entity_id, 0) + 1
+                        fail_count[entity_id] = fails
+                        delay = min(MAX_BACKOFF_SECONDS, 5.0 * (2 ** (fails - 1)))
+                        backoff_until[entity_id] = time.monotonic() + delay
                     await asyncio.sleep(max(0.0, step - (time.monotonic() - t)))
 
-                motion = self._last_event_mono > 0 and time.monotonic() - self._last_event_mono < self.hold
-                if motion != self.motion:
-                    self.motion = motion
-                    _LOGGER.info("motion -> %s", "on" if motion else "off")
-                    self._notify()
+                if any_success:
+                    failed_cycles = 0
+                else:
+                    failed_cycles += 1
+                    if failed_cycles >= MAX_FAILED_CYCLES:
+                        _LOGGER.warning("all lights failed %d cycles; re-resolving ZHA clusters", failed_cycles)
+                        clusters = {}
+
+                self._update_motion(time.monotonic())
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
