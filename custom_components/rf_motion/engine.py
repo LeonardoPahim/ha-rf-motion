@@ -23,6 +23,8 @@ ON_OFF_CLUSTER = 0x0006
 READ_TIMEOUT = 5
 MAX_FAILED_CYCLES = 3
 MAX_BACKOFF_SECONDS = 60.0
+MAX_RECENT_TRIGGERS = 10
+EVENT_TRIGGER = "rf_motion_trigger"
 
 
 class RFMotionEngine:
@@ -45,6 +47,9 @@ class RFMotionEngine:
         self.motion = False
         self.last_motion: datetime | None = None
         self.last_trigger_light: str | None = None
+        # Diagnostics: kept across _reset() so they survive idle hours; cleared on restart.
+        self.disturbance_counts: dict[str, int] = {e: 0 for e in self.lights}
+        self.recent_triggers: deque[dict] = deque(maxlen=MAX_RECENT_TRIGGERS)
         self._reset()
 
     # ---------- detection ----------
@@ -58,11 +63,14 @@ class RFMotionEngine:
         """Record an RSSI sample; return True if motion was triggered or refreshed."""
         hist = self._hist[light]
         disturbed = False
+        baseline = dev = 0.0
         if len(hist) >= MEDIAN_SAMPLES // 2:
-            dev = abs(rssi - statistics.median(hist))
+            baseline = statistics.median(hist)
+            dev = abs(rssi - baseline)
             if dev >= self.threshold:
                 _LOGGER.debug("disturbance %s rssi=%s dev=%.1f", light, rssi, dev)
                 self._events.append(now)
+                self.disturbance_counts[light] = self.disturbance_counts.get(light, 0) + 1
                 disturbed = True
         hist.append(rssi)
         if not disturbed:
@@ -73,6 +81,15 @@ class RFMotionEngine:
             self._last_event_mono = now
             self.last_motion = dt_util.now()
             self.last_trigger_light = light
+            record = {
+                "time": self.last_motion.isoformat(timespec="seconds"),
+                "light": light,
+                "rssi": rssi,
+                "baseline": baseline,
+                "deviation": round(dev, 1),
+            }
+            self.recent_triggers.append(record)
+            self.hass.bus.async_fire(EVENT_TRIGGER, {"entry_id": self.entry_id, **record})
             return True
         return False
 

@@ -49,4 +49,6 @@ class RFMotionBinarySensor(BinarySensorEntity):
             "last_motion": e.last_motion.isoformat(timespec="seconds") if e.last_motion else None,
             "last_trigger_light": e.last_trigger_light,
             "lights": e.lights,
+            "disturbance_counts": dict(e.disturbance_counts),
+            "recent_triggers": list(e.recent_triggers),
         }

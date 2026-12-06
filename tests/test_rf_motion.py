@@ -149,6 +149,32 @@ class TestRFMotionEngine(unittest.TestCase):
         self.assertIsNotNone(eng.last_motion)
         self.assertEqual(eng._last_event_mono, 12.0)
 
+    def test_records_which_light_triggered(self) -> None:
+        eng = _make_engine()
+        for light in ("light.a", "light.b"):
+            for i in range(5):
+                eng._feed(light, -60, float(i))
+
+        # a disturbs once (counted, no trigger), then b disturbs and completes the trigger
+        self.assertFalse(eng._feed("light.a", -57, 10.0))
+        self.assertEqual(len(eng.recent_triggers), 0)
+        self.assertTrue(eng._feed("light.b", -56, 12.0))
+
+        self.assertEqual(eng.disturbance_counts, {"light.a": 1, "light.b": 1})
+        self.assertEqual(len(eng.recent_triggers), 1)
+        rec = eng.recent_triggers[0]
+        self.assertEqual((rec["light"], rec["rssi"], rec["baseline"], rec["deviation"]), ("light.b", -56, -60, 4.0))
+        eng.hass.bus.async_fire.assert_called_once_with(
+            engine_mod.EVENT_TRIGGER, {"entry_id": "entry_1", **rec}
+        )
+
+        # log is bounded and survives _reset() (idle hours)
+        for t in range(20, 20 + 2 * engine_mod.MAX_RECENT_TRIGGERS + 4):
+            eng._feed("light.a", -56 if t % 2 else -64, float(t))
+        eng._reset()
+        self.assertLessEqual(len(eng.recent_triggers), engine_mod.MAX_RECENT_TRIGGERS)
+        self.assertGreater(eng.disturbance_counts["light.a"], 1)
+
     def test_quiet_polls_do_not_extend_hold_timer(self) -> None:
         eng = _make_engine(events_required=2, event_window_seconds=60)
         for i in range(5):
