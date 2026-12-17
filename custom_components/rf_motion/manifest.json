@@ -1,6 +1,7 @@
 {
   "domain": "rf_motion",
   "name": "RF Motion (Zigbee bulbs)",
+  "categories": ["sensors.motion_presence"],
   "codeowners": ["@LeonardoPahim"],
   "config_flow": true,
   "dependencies": ["zha"],
