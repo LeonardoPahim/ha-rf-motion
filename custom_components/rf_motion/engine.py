@@ -59,6 +59,12 @@ class RFMotionEngine:
         self._last_event_mono = 0.0
         self.motion = False
 
+    @property
+    def warming_up(self) -> bool:
+        """Return True until every configured light has enough baseline samples."""
+        min_samples = MEDIAN_SAMPLES // 2
+        return any(len(h) < min_samples for h in self._hist.values())
+
     def _feed(self, light: str, rssi: int, now: float) -> bool:
         """Record an RSSI sample; return True if motion was triggered or refreshed."""
         hist = self._hist[light]
@@ -202,7 +208,7 @@ class RFMotionEngine:
                         if rssi is not None:
                             refreshed = self._feed(entity_id, rssi, t)
                             self._update_motion(t, refreshed)
-                    except (TimeoutError, Exception) as err:  # noqa: BLE001
+                    except Exception as err:  # noqa: BLE001
                         _LOGGER.debug("read failed for %s: %s", entity_id, err)
                         fails = fail_count.get(entity_id, 0) + 1
                         fail_count[entity_id] = fails

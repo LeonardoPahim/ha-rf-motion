@@ -11,9 +11,12 @@ CONF_POLL_SECONDS = "poll_seconds"
 CONF_EVENTS_REQUIRED = "events_required"
 CONF_EVENT_WINDOW = "event_window_seconds"
 
+SECTION_SCHEDULE = "schedule"
+SECTION_ADVANCED = "advanced"
+
 DEFAULTS = {
-    CONF_START: "12:00:00",
-    CONF_END: "21:00:00",
+    CONF_START: "00:00:00",
+    CONF_END: "00:00:00",
     CONF_HOLD_MINUTES: 5,
     CONF_THRESHOLD_DB: 2.0,
     CONF_POLL_SECONDS: 2.0,

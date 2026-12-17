@@ -1,0 +1,93 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RF Motion (Lâmpadas Zigbee)",
+        "description": "Transforme suas lâmpadas Zigbee (ZHA) em um sensor de movimento monitorando pequenas variações no sinal de rádio quando alguém se move pelo cômodo. Escolha pelo menos 3 lâmpadas ligadas na energia no mesmo ambiente para melhor cobertura.",
+        "data": {
+          "name": "Nome",
+          "lights": "Lâmpadas ZHA",
+          "hold_minutes": "Desligar após ficar sem movimento por"
+        },
+        "data_description": {
+          "name": "Nome do sensor de movimento (por exemplo, Presença Quarto).",
+          "lights": "Lâmpadas Zigbee (ZHA) do ambiente a monitorar.",
+          "hold_minutes": "Quanto tempo o sensor permanece ligado após o último movimento confirmado."
+        },
+        "sections": {
+          "schedule": {
+            "name": "Horário ativo (opcional)",
+            "description": "Limite o monitoramento a horários específicos. Deixe ambos iguais (00:00) para funcionar 24h. Janelas que atravessam a meia-noite (ex.: 21:00 às 07:00) são suportadas.",
+            "data": {
+              "start": "Ativo a partir de",
+              "end": "Ativo até"
+            }
+          },
+          "advanced": {
+            "name": "Ajuste avançado (opcional)",
+            "description": "Os valores padrão funcionam bem na maioria dos cômodos. Ajuste apenas se notar falsos disparos ou baixa sensibilidade.",
+            "data": {
+              "threshold_db": "Limiar de perturbação",
+              "events_required": "Perturbações para disparar",
+              "event_window_seconds": "Janela de detecção",
+              "poll_seconds": "Intervalo de leitura por lâmpada"
+            },
+            "data_description": {
+              "threshold_db": "Variação mínima em dB em relação à linha de base recente para contar como perturbação. Aumente para reduzir falsos positivos.",
+              "events_required": "Quantidade de perturbações necessárias dentro da janela para confirmar movimento.",
+              "event_window_seconds": "Intervalo de tempo em que as perturbações precisam ocorrer.",
+              "poll_seconds": "Com que frequência cada lâmpada é consultada."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "no_lights": "Selecione pelo menos uma lâmpada ZHA."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções do RF Motion",
+        "data": {
+          "lights": "Lâmpadas ZHA",
+          "hold_minutes": "Desligar após ficar sem movimento por"
+        },
+        "data_description": {
+          "lights": "Lâmpadas Zigbee (ZHA) do ambiente a monitorar.",
+          "hold_minutes": "Quanto tempo o sensor permanece ligado após o último movimento confirmado."
+        },
+        "sections": {
+          "schedule": {
+            "name": "Horário ativo (opcional)",
+            "description": "Limite o monitoramento a horários específicos. Deixe ambos iguais (00:00) para funcionar 24h. Janelas que atravessam a meia-noite (ex.: 21:00 às 07:00) são suportadas.",
+            "data": {
+              "start": "Ativo a partir de",
+              "end": "Ativo até"
+            }
+          },
+          "advanced": {
+            "name": "Ajuste avançado (opcional)",
+            "description": "Ajuste a sensibilidade e a frequência de leitura para o seu ambiente.",
+            "data": {
+              "threshold_db": "Limiar de perturbação",
+              "events_required": "Perturbações para disparar",
+              "event_window_seconds": "Janela de detecção",
+              "poll_seconds": "Intervalo de leitura por lâmpada"
+            },
+            "data_description": {
+              "threshold_db": "Variação mínima em dB em relação à linha de base recente para contar como perturbação. Aumente para reduzir falsos positivos.",
+              "events_required": "Quantidade de perturbações necessárias dentro da janela para confirmar movimento.",
+              "event_window_seconds": "Intervalo de tempo em que as perturbações precisam ocorrer.",
+              "poll_seconds": "Com que frequência cada lâmpada é consultada."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "no_lights": "Selecione pelo menos uma lâmpada ZHA."
+    }
+  }
+}

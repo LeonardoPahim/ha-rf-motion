@@ -25,7 +25,15 @@ Every Zigbee bulb communicates with your Zigbee coordinator (USB stick/dongle) u
 
 ## Installation
 
-### Via HACS (recommended)
+### Via Home Assistant Marketplace (recommended, HA 2026.11+)
+
+1. Open **Settings → Marketplace**.
+2. Click **Add from link** (top-right).
+3. Enter `LeonardoPahim/ha-rf-motion` and click **Add**.
+4. Open **RF Motion (Zigbee bulbs)** and click **Install**.
+5. Restart Home Assistant.
+
+### Via HACS (HA 2024.12 – 2026.10)
 
 1. Open **HACS** → **⋮** (top-right menu) → **Custom repositories**.
 2. Add `https://github.com/LeonardoPahim/ha-rf-motion` with category **Integration**.
@@ -41,27 +49,35 @@ Every Zigbee bulb communicates with your Zigbee coordinator (USB stick/dongle) u
 
 Go to **Settings → Devices & services → Add integration → RF Motion (Zigbee bulbs)**.
 
-You can add the integration multiple times—for example, once per room. To adjust settings later, go to **Devices & services → RF Motion → Configure**.
+Pick a name, select your room's ZHA bulbs, and click **Submit** — it works **24/7 out of the box** with sensible defaults. You can add the integration multiple times (once per room) and adjust settings anytime under **Devices & services → RF Motion → Configure**.
+
+### Basic options
 
 | Option | Default | What it does |
 |---|---|---|
-| **Name** | `RF Motion` | Name of the motion sensor entity (e.g. `Living Room RF Motion`) |
-| **ZHA lights** | – | The Zigbee bulbs in the room to monitor |
-| **Active from / until** | `12:00` / `21:00` | Only runs during this time window. Overnight windows (e.g. `21:00`–`07:00`) work too. Set both times equal (e.g. `00:00` / `00:00`) to run **24/7**. Outside the window, the sensor is `unavailable` |
+| **Name** | `RF Motion` | Name of the device and motion sensor entity (e.g. `Living Room RF Motion`) |
+| **ZHA lights** | – | The mains-powered Zigbee bulbs in the room to monitor |
 | **Turn off after no motion for** | `5 min` | How long the sensor stays `on` after the last detected movement |
-| **Disturbance threshold** | `2 dB` | How much a bulb's signal must shift from its recent baseline to count as a disturbance |
-| **Disturbances needed to trigger** | `2` | How many disturbances are required before reporting motion (filters out one-off noise) |
-| **…within** | `60 s` | Time window in which those disturbances must occur |
-| **Poll interval per bulb** | `2 s` | How often each bulb is checked |
+
+### Optional sections (collapsed by default)
+
+- **Active schedule:** Restrict polling to a daily time window (`Active from` / `Active until`). Leave both equal (`00:00`) to run **24/7**. Overnight windows (e.g. `21:00`–`07:00`) work too. Outside the window, the sensor is `unavailable`.
+- **Advanced tuning:**
+  - **Disturbance threshold** (`2 dB`): How much a bulb's signal must shift from its recent baseline to count as a disturbance.
+  - **Disturbances needed to trigger** (`2`): How many disturbances are required before reporting motion (filters out one-off noise).
+  - **Detection window** (`60 s`): Time window in which those disturbances must occur.
+  - **Poll interval per bulb** (`2 s`): How often each bulb is checked.
 
 ## What you get
 
-A standard motion sensor entity (`binary_sensor.<name>`) with states `on`, `off`, or `unavailable`, plus these attributes:
+A dedicated room device with a standard motion sensor entity (`binary_sensor.<name>`) with states `on`, `off`, or `unavailable`, plus these attributes:
 
+- `active_hours` — `"24/7"` or your configured active window
+- `warming_up` — `true` during the first few seconds while baselines are calibrating
 - `last_motion` — timestamp of the last confirmed movement
 - `last_trigger_light` — which bulb saw the disturbance that triggered/refreshed motion
-- `active_hours` — your configured active window
 - `lights` — the list of monitored bulbs
+- `disturbance_counts` / `recent_triggers` — per-bulb diagnostics for tuning
 
 ### Example automation
 
@@ -79,7 +95,7 @@ actions:
       area_id: living_room
 ```
 
-Because the sensor switches to `unavailable` (not `off`) when the active window ends, this automation won't accidentally turn off your lights at the end of the schedule while you're still in the room.
+Because the sensor switches to `unavailable` (not `off`) when an active schedule ends, this automation won't accidentally turn off your lights at the end of the schedule while you're still in the room.
 
 ## Tuning
 
@@ -87,13 +103,12 @@ Every room's radio environment is different, so a few minutes of tuning helps a 
 
 1. **Test an empty room:** Leave the room empty for a few minutes. The sensor should stay `off`. If it false-triggers, raise **Disturbance threshold** (try `3 dB`) or **Disturbances needed** (try `3`).
 2. **Test normal movement:** Walk around the room. If it doesn't trigger, lower **Disturbance threshold** (try `1.5 dB`) or include bulbs on the opposite side of the room.
-3. **Inspect live disturbances (optional):** Enable debug logging in `configuration.yaml`:
+3. **Inspect live disturbances (optional):** Check the `disturbance_counts` and `recent_triggers` entity attributes, or enable debug logging in `configuration.yaml`:
    ```yaml
    logger:
      logs:
        custom_components.rf_motion: debug
    ```
-   Each detected disturbance is logged with the bulb name, RSSI, and dB deviation.
 
 ## How it works
 

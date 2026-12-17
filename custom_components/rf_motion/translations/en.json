@@ -3,21 +3,48 @@
     "step": {
       "user": {
         "title": "RF Motion (Zigbee bulbs)",
-        "description": "Turn your existing ZHA Zigbee bulbs into a motion sensor by watching for changes in their radio signal strength as people move through the room. Pick at least 3 mains-powered bulbs in the same room for best coverage.",
+        "description": "Turn your existing ZHA Zigbee bulbs into a motion sensor by watching for tiny changes in radio signal strength as people move through the room. Pick at least 3 mains-powered bulbs in the same room for best coverage.",
         "data": {
           "name": "Name",
           "lights": "ZHA lights",
-          "start": "Active from",
-          "end": "Active until",
-          "hold_minutes": "Turn off after no motion for",
-          "threshold_db": "Disturbance threshold",
-          "events_required": "Disturbances needed to trigger",
-          "event_window_seconds": "…within",
-          "poll_seconds": "Poll interval per bulb"
+          "hold_minutes": "Turn off after no motion for"
+        },
+        "data_description": {
+          "name": "Friendly name for the motion sensor (for example, Living Room RF Motion).",
+          "lights": "Mains-powered ZHA bulbs in the room to monitor.",
+          "hold_minutes": "How long the sensor stays on after the last confirmed movement."
+        },
+        "sections": {
+          "schedule": {
+            "name": "Active schedule (optional)",
+            "description": "Limit polling to specific hours. Leave both times equal (00:00) to run 24/7. Overnight windows (such as 21:00 to 07:00) are supported.",
+            "data": {
+              "start": "Active from",
+              "end": "Active until"
+            }
+          },
+          "advanced": {
+            "name": "Advanced tuning (optional)",
+            "description": "Default values work well for most rooms. Adjust these only if you see false triggers or missed movement.",
+            "data": {
+              "threshold_db": "Disturbance threshold",
+              "events_required": "Disturbances needed to trigger",
+              "event_window_seconds": "Detection window",
+              "poll_seconds": "Poll interval per bulb"
+            },
+            "data_description": {
+              "threshold_db": "Minimum dB shift from a bulb's recent baseline to count as a disturbance. Raise to reduce false triggers.",
+              "events_required": "Number of disturbances required inside the detection window to confirm motion.",
+              "event_window_seconds": "Time window in which the required disturbances must occur.",
+              "poll_seconds": "How often each bulb is checked."
+            }
+          }
         }
       }
     },
-    "error": { "no_lights": "Select at least one light." }
+    "error": {
+      "no_lights": "Select at least one ZHA light."
+    }
   },
   "options": {
     "step": {
@@ -25,16 +52,42 @@
         "title": "RF Motion options",
         "data": {
           "lights": "ZHA lights",
-          "start": "Active from",
-          "end": "Active until",
-          "hold_minutes": "Turn off after no motion for",
-          "threshold_db": "Disturbance threshold",
-          "events_required": "Disturbances needed to trigger",
-          "event_window_seconds": "…within",
-          "poll_seconds": "Poll interval per bulb"
+          "hold_minutes": "Turn off after no motion for"
+        },
+        "data_description": {
+          "lights": "Mains-powered ZHA bulbs in the room to monitor.",
+          "hold_minutes": "How long the sensor stays on after the last confirmed movement."
+        },
+        "sections": {
+          "schedule": {
+            "name": "Active schedule (optional)",
+            "description": "Limit polling to specific hours. Leave both times equal (00:00) to run 24/7. Overnight windows (such as 21:00 to 07:00) are supported.",
+            "data": {
+              "start": "Active from",
+              "end": "Active until"
+            }
+          },
+          "advanced": {
+            "name": "Advanced tuning (optional)",
+            "description": "Adjust sensitivity and polling behavior for your room.",
+            "data": {
+              "threshold_db": "Disturbance threshold",
+              "events_required": "Disturbances needed to trigger",
+              "event_window_seconds": "Detection window",
+              "poll_seconds": "Poll interval per bulb"
+            },
+            "data_description": {
+              "threshold_db": "Minimum dB shift from a bulb's recent baseline to count as a disturbance. Raise to reduce false triggers.",
+              "events_required": "Number of disturbances required inside the detection window to confirm motion.",
+              "event_window_seconds": "Time window in which the required disturbances must occur.",
+              "poll_seconds": "How often each bulb is checked."
+            }
+          }
         }
       }
     },
-    "error": { "no_lights": "Select at least one light." }
+    "error": {
+      "no_lights": "Select at least one ZHA light."
+    }
   }
 }
