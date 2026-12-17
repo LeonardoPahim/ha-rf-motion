@@ -2,6 +2,12 @@
 
 **Turn your existing Zigbee smart bulbs into a motion sensor for Home Assistant — no extra hardware, no hub, and no cloud.**
 
+[![Add to Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LeonardoPahim&repository=ha-rf-motion)
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/LeonardoPahim/ha-rf-motion/main/docs/how-it-works.gif" alt="How RF Motion works: Zigbee bulbs detect RF signal disruption from movement and report RSSI shifts to Home Assistant" width="860" />
+</p>
+
 ## What is this?
 
 Normally, knowing whether someone is moving in a room requires buying and mounting a dedicated motion sensor. If you already have Zigbee bulbs connected to Home Assistant, **RF Motion** lets you reuse them instead.
